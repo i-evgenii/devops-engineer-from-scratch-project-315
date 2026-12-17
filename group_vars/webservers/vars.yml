@@ -2,6 +2,7 @@ app_name: project-devops-deploy
 app_image: ghcr.io/i-evgenii/project-devops-deploy
 app_version: "sha-a02c580"
 app_port: 8080
+app_mng_port: 9090
 app_dir: /opt/app
 app_user: yc-user
 app_secret: "{{ vault_app_secret }}"

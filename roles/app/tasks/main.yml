@@ -52,14 +52,14 @@
     restart_policy: unless-stopped
     networks:
       - name: "{{ db_network }}"
-    user: "{{ app_user }}:{{ app_user }}"
+    user: "1000:1000"
     env_file: "{{ app_dir }}/.env"
     volumes:
       - "{{ app_dir }}/data:/app/data"
       - "{{ app_dir }}/logs:/app/logs"
       - "{{ app_dir }}/config:/app/config:ro"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:{{ app_mng_port }}/actuator/health"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -76,14 +76,14 @@
     previous_version: "{{ (current_version_data.content | b64decode | from_json).current | default('') if current_version_data.content is defined else '' }}"
 
 - name: Wait for application health check
-  ansible.builtin.uri:
-    url: "http://127.0.0.1:{{ app_port }}/actuator/health"
-    status_code: 200
+  community.docker.docker_container_info:
+    name: "{{ app_name }}"
   register: health_result
-  until: health_result.status == 200
+  until: >
+    health_result.container.State.Health is defined and
+    health_result.container.State.Health.Status == "healthy"
   retries: 12
   delay: 5
-  failed_when: false
 
 - name: Save new version info
   ansible.builtin.copy:
@@ -95,8 +95,12 @@
       }
     dest: "{{ app_dir }}/version.json"
     mode: '0644'
-  when: health_result.status is defined and health_result.status == 200
+  when: >
+    health_result.container.State.Health is defined and
+    health_result.container.State.Health.Status == "healthy"
 
 - name: Rollback if health check failed
   ansible.builtin.include_tasks: rollback.yml
-  when: health_result.status is not defined or health_result.status != 200
+  when: >
+    health_result.container.State.Health is not defined or
+    health_result.container.State.Health.Status != "healthy"
