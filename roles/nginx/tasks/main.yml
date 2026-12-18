@@ -48,6 +48,11 @@
   when: nginx_cert.stat.exists
   notify: reload nginx
 
+- name: Purge Nginx proxy cache before (re)starting nginx
+  ansible.builtin.command:
+    cmd: find {{ nginx_conf_dir }}/cache -mindepth 1 -delete
+  changed_when: false
+
 - name: Run Nginx reverse proxy
   community.docker.docker_container:
     name: nginx

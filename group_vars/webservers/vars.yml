@@ -1,6 +1,6 @@
 app_name: project-devops-deploy
 app_image: ghcr.io/i-evgenii/project-devops-deploy
-app_version: "sha-a02c580"
+app_version: "sha-16cf8f8"
 app_port: 8080
 app_mng_port: 9090
 app_dir: /opt/app
