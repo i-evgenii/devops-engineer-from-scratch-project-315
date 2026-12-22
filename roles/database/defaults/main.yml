@@ -1,0 +1,7 @@
+db_name: appdb
+db_user: appuser
+db_port: 5432
+db_volume: pgdata
+db_network: app_net
+db_image: postgres:17-alpine
+db_password: "{{ vault_db_password }}"

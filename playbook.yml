@@ -33,67 +33,13 @@
       loop: "{{ docker_users }}"
       when: item != 'root'
 
-    - name: Configure UFW — default deny incoming
-      community.general.ufw:
-        direction: incoming
-        policy: deny
-    
-    - name: Configure UFW — default allow outgoing
-      community.general.ufw:
-        direction: outgoing
-        policy: allow
-    
-    - name: Allow required ports
-      community.general.ufw:
-        rule: allow
-        port: "{{ item.port }}"
-        proto: "{{ item.proto }}"
-        comment: "{{ item.comment }}"
-      loop: "{{ firewall_allowed_ports }}"
-    
-    - name: Enable UFW
-      community.general.ufw:
-        state: enabled
+    - name: Configure firewall
+      ansible.builtin.include_role:
+        name: firewall
 
-    - name: Create Docker network
-      community.docker.docker_network:
-        name: "{{ db_network }}"
-        driver: bridge
-        state: present
-
-    - name: Create PostgreSQL volume
-      community.docker.docker_volume:
-        name: "{{ db_volume }}"
-        state: present
-
-    - name: Run PostgreSQL container
-      community.docker.docker_container:
-        name: db
-        image: "{{ db_image }}"
-        state: started
-        restart_policy: unless-stopped
-        networks:
-          - name: "{{ db_network }}"
-        volumes:
-          - "{{ db_volume }}:/var/lib/postgresql/data"
-        env:
-          POSTGRES_DB: "{{ db_name }}"
-          POSTGRES_USER: "{{ db_user }}"
-          POSTGRES_PASSWORD: "{{ db_password }}"
-        healthcheck:
-          test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U {{ db_user }} -d {{ db_name }}"]
-          interval: 5s
-          timeout: 3s
-          retries: 10
-          start_period: 10s
-
-    - name: Wait for PostgreSQL to become healthy
-      community.docker.docker_container_info:
-        name: db
-      register: db_info
-      until: db_info.container.State.Health.Status == "healthy"
-      retries: 30
-      delay: 2
+    - name: Deploy database
+      ansible.builtin.include_role:
+        name: database
 
     - name: Deploy app
       ansible.builtin.include_role:
@@ -112,6 +58,27 @@
           }
         mode: '0644'
 
-    - name: Configure Nginx and TLS
+    - name: Configure Nginx (bootstrap)
       ansible.builtin.include_role:
         name: nginx
+        tasks_from: bootstrap.yml
+
+    - name: Obtain TLS certificate
+      ansible.builtin.include_role:
+        name: geerlingguy.certbot
+      vars:
+        certbot_install_method: package
+        certbot_auto_renew: true
+        certbot_auto_renew_user: "{{ ansible_user | default('root') }}"
+        certbot_auto_renew_hour: "3"
+        certbot_auto_renew_minute: "30"
+        certbot_create_method: webroot
+        certbot_certs:
+          - domains:
+              - "{{ nginx_domain }}"
+            webroot: "{{ nginx_conf_dir }}/www"
+
+    - name: Configure Nginx (final HTTPS)
+      ansible.builtin.include_role:
+        name: nginx
+        tasks_from: final.yml

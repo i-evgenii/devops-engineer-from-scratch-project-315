@@ -1,0 +1,39 @@
+- name: Create Docker network
+  community.docker.docker_network:
+    name: "{{ db_network }}"
+    driver: bridge
+    state: present
+
+- name: Create PostgreSQL volume
+  community.docker.docker_volume:
+    name: "{{ db_volume }}"
+    state: present
+
+- name: Run PostgreSQL container
+  community.docker.docker_container:
+    name: db
+    image: "{{ db_image }}"
+    state: started
+    restart_policy: unless-stopped
+    networks:
+      - name: "{{ db_network }}"
+    volumes:
+      - "{{ db_volume }}:/var/lib/postgresql/data"
+    env:
+      POSTGRES_DB: "{{ db_name }}"
+      POSTGRES_USER: "{{ db_user }}"
+      POSTGRES_PASSWORD: "{{ db_password }}"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U {{ db_user }} -d {{ db_name }}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+- name: Wait for PostgreSQL to become healthy
+  community.docker.docker_container_info:
+    name: db
+  register: db_info
+  until: db_info.container.State.Health.Status == "healthy"
+  retries: 30
+  delay: 2

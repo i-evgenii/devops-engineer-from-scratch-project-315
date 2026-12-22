@@ -3,6 +3,8 @@ roles:
     version: 3.0.3
   - name: geerlingguy.docker
     version: 7.4.1
+  - name: geerlingguy.certbot
+    version: 5.5.0
 collections:
   - name: community.docker
     version: ">=3.10.0"

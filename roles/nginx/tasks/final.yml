@@ -1,0 +1,20 @@
+---
+- name: Re-check certificate after certbot
+  ansible.builtin.stat:
+    path: "{{ letsencrypt_dir }}/live/{{ nginx_domain }}/fullchain.pem"
+  register: nginx_cert_final
+
+- name: Render final HTTPS config
+  ansible.builtin.template:
+    src: site.conf.j2
+    dest: "{{ nginx_conf_dir }}/conf.d/site.conf"
+    mode: "0644"
+  when: nginx_cert_final.stat.exists
+  notify: reload nginx
+
+- name: Flush handlers to apply new config
+  ansible.builtin.meta: flush_handlers
+
+- name: Validate Nginx config
+  ansible.builtin.command: docker exec nginx nginx -t
+  changed_when: false

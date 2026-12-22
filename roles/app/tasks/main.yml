@@ -44,63 +44,66 @@
   register: migration_result
   failed_when: migration_result.status != 0
 
-- name: Run application container
-  community.docker.docker_container:
-    name: "{{ app_name }}"
-    image: "{{ app_image }}:{{ app_version }}"
-    state: started
-    restart_policy: unless-stopped
-    networks:
-      - name: "{{ db_network }}"
-    user: "1000:1000"
-    env_file: "{{ app_dir }}/.env"
-    volumes:
-      - "{{ app_dir }}/data:/app/data"
-      - "{{ app_dir }}/logs:/app/logs"
-      - "{{ app_dir }}/config:/app/config:ro"
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:{{ app_mng_port }}/actuator/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
+- name: Deploy application with health check
+  block:
+  - name: Run application container
+    community.docker.docker_container:
+      name: "{{ app_name }}"
+      image: "{{ app_image }}:{{ app_version }}"
+      state: started
+      restart_policy: unless-stopped
+      networks:
+        - name: "{{ db_network }}"
+      user: "1000:1000"
+      env_file: "{{ app_dir }}/.env"
+      volumes:
+        - "{{ app_dir }}/data:/app/data"
+        - "{{ app_dir }}/logs:/app/logs"
+        - "{{ app_dir }}/config:/app/config:ro"
+      healthcheck:
+        test: ["CMD", "curl", "-f", "http://localhost:{{ app_mng_port }}/actuator/health"]
+        interval: 10s
+        timeout: 5s
+        retries: 5
+        start_period: 30s
 
-- name: Read current version file
-  ansible.builtin.slurp:
-    src: "{{ app_dir }}/version.json"
-  register: current_version_data
-  failed_when: false
+  - name: Read current version file
+    ansible.builtin.slurp:
+      src: "{{ app_dir }}/version.json"
+    register: current_version_data
+    failed_when: false
 
-- name: Parse current version
-  ansible.builtin.set_fact:
-    previous_version: "{{ (current_version_data.content | b64decode | from_json).current | default('') if current_version_data.content is defined else '' }}"
+  - name: Parse current version
+    ansible.builtin.set_fact:
+      previous_version: "{{ (current_version_data.content | b64decode | from_json).current | default('') if current_version_data.content is defined else '' }}"
 
-- name: Wait for application health check
-  community.docker.docker_container_info:
-    name: "{{ app_name }}"
-  register: health_result
-  until: >
-    health_result.container.State.Health is defined and
-    health_result.container.State.Health.Status == "healthy"
-  retries: 12
-  delay: 5
+  - name: Wait for application health check
+    community.docker.docker_container_info:
+      name: "{{ app_name }}"
+    register: health_result
+    until: >
+      health_result.container.State.Health is defined and
+      health_result.container.State.Health.Status == "healthy"
+    retries: 12
+    delay: 5
 
-- name: Save new version info
-  ansible.builtin.copy:
-    content: |
-      {
-        "current": "{{ app_version }}",
-        "previous": "{{ previous_version }}",
-        "deployed_at": "{{ ansible_date_time.iso8601 }}"
-      }
-    dest: "{{ app_dir }}/version.json"
-    mode: '0644'
-  when: >
-    health_result.container.State.Health is defined and
-    health_result.container.State.Health.Status == "healthy"
+  - name: Save new version info
+    ansible.builtin.copy:
+      content: |
+        {
+          "current": "{{ app_version }}",
+          "previous": "{{ previous_version }}",
+          "deployed_at": "{{ ansible_date_time.iso8601 }}"
+        }
+      dest: "{{ app_dir }}/version.json"
+      mode: '0644'
+    when: >
+      health_result.container.State.Health is defined and
+      health_result.container.State.Health.Status == "healthy"
 
-- name: Rollback if health check failed
-  ansible.builtin.include_tasks: rollback.yml
-  when: >
-    health_result.container.State.Health is not defined or
-    health_result.container.State.Health.Status != "healthy"
+  rescue:
+  - name: Rollback if health check failed
+    ansible.builtin.include_tasks: rollback.yml
+    when: >
+      health_result.container.State.Health is not defined or
+      health_result.container.State.Health.Status != "healthy"

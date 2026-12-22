@@ -22,9 +22,7 @@
     restart_policy: unless-stopped
     networks:
       - name: "{{ db_network }}"
-    user: "{{ app_user }}:{{ app_user }}"
-    ports:
-      - "{{ app_port }}:8080"
+    user: "1000:1000"
     env_file: "{{ app_dir }}/.env"
     volumes:
       - "{{ app_dir }}/data:/app/data"

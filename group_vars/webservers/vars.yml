@@ -1,6 +1,6 @@
 app_name: project-devops-deploy
 app_image: ghcr.io/i-evgenii/project-devops-deploy
-app_version: "sha-16cf8f8"
+app_version: "sha-c77f03f"
 app_port: 8080
 app_mng_port: 9090
 app_dir: /opt/app
@@ -9,10 +9,6 @@ app_secret: "{{ vault_app_secret }}"
 docker_users:
   - i-evgeny
   - yc-user
-firewall_allowed_ports:
-  - { port: 22, proto: tcp, comment: "SSH" }
-  - { port: 80, proto: tcp, comment: "HTTP" }
-  - { port: 443, proto: tcp, comment: "HTTPS" }
 db_name: appdb
 db_user: appuser
 db_port: 5432
@@ -20,6 +16,10 @@ db_volume: pgdata
 db_network: app_net
 db_image: postgres:17-alpine
 db_password: "{{ vault_db_password }}"
+firewall_allowed_ports:
+  - { port: 22, proto: tcp, comment: "SSH" }
+  - { port: 80, proto: tcp, comment: "HTTP" }
+  - { port: 443, proto: tcp, comment: "HTTPS" }
 s3_region: ru-central1
 s3_endpoint: https://storage.yandexcloud.net
 s3_bucket: "{{ vault_s3_bucket }}"
